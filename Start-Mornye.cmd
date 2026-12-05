@@ -34,6 +34,73 @@ if original and "resolve_links" in inspect.signature(original).parameters:
 else:
     print("This Mornye version uses a different resolver. Starting with normal lookup.", flush=True)
 
+# Share the gateway deadline among Qobuz workers and across launcher restarts.
+import math
+import threading
+from email.utils import parsedate_to_datetime
+
+deadline_file = Path.home() / ".mornye" / "qobuz-zarz-retry-until.txt"
+deadline_lock = threading.Lock()
+try:
+    gateway_until = float(deadline_file.read_text())
+    if not math.isfinite(gateway_until):
+        gateway_until = 0
+except (OSError, ValueError):
+    gateway_until = 0
+
+def retry_seconds(reply):
+    headers = reply.get("headers") or {}
+    header = next((v for k, v in headers.items() if k.lower() == "retry-after"), None)
+    body = reply.get("body") or {}
+    if isinstance(body, str):
+        try:
+            body = json.loads(body)
+        except ValueError:
+            body = {}
+    for value in (header, reply.get("retryAfterSeconds"),
+                  body.get("retry_after") if isinstance(body, dict) else None):
+        if value is None:
+            continue
+        try:
+            seconds = float(value)
+        except (ValueError, TypeError):
+            try:
+                seconds = parsedate_to_datetime(str(value)).timestamp() - time.time()
+            except (ValueError, TypeError, OverflowError):
+                continue
+        if math.isfinite(seconds) and seconds >= 0:
+            return seconds
+    return 60
+
+signed_request = getattr(JSExtensionProvider, "_session_signed_fetch_handler", None)
+if signed_request:
+    async def respect_gateway_wait(self, method, path, body, headers):
+        global gateway_until
+        if self.name != "ext:qobuz-web" or not self._settings.get("customEndpoint"):
+            return await signed_request(self, method, path, body, headers)
+        deferred = {"error": "Zarz fallback paused. Review this recording if public Qobuz cannot match it."}
+        with deadline_lock:
+            if time.time() < gateway_until:
+                return deferred
+        reply = await signed_request(self, method, path, body, headers)
+        if str(reply.get("statusCode")) != "429" and str(reply.get("code")) != "RATE_LIMITED":
+            return reply
+        with deadline_lock:
+            gateway_until = max(gateway_until, time.time() + retry_seconds(reply))
+            try:
+                deadline_file.parent.mkdir(parents=True, exist_ok=True)
+                tmp = deadline_file.with_suffix(".tmp")
+                tmp.write_text(str(gateway_until))
+                tmp.replace(deadline_file)
+            except OSError:
+                print("Zarz cooldown saved for this session only.", flush=True)
+        print("Zarz fallback paused until", time.strftime("%Y-%m-%d %H:%M:%S", time.localtime(gateway_until)), flush=True)
+        return deferred
+
+    JSExtensionProvider._session_signed_fetch_handler = respect_gateway_wait
+else:
+    print("Gateway cooldown hook unavailable in this Mornye version.", flush=True)
+
 local_http = build_opener(ProxyHandler({}))
 
 def adapter_ready():
