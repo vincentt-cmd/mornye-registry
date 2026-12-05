@@ -131,10 +131,10 @@
       "id": "qobuz-web",
       "name": "qobuz-web",
       "display_name": "Qobuz",
-      "version": "1.2.30",
+      "version": "1.2.31",
       "description": "Qobuz with public search and album/track metadata first when a custom download endpoint is configured.",
       "download_url": "https://raw.githubusercontent.com/vincentt-cmd/mornye-registry/main/mornye-registry/qobuz-web-public-first.sflx",
-      "sha256": "fea1f61fc7b389f87eda2791ea8eaa7aaf51f467bb9fc81840ebc79821188d9a",
+      "sha256": "23977eb0beda6ed645cf5d3a06a8620b41e82a1f3a83a697a487ab65ed728d37",
       "category": "download",
       "tags": [
         "qobuz",
