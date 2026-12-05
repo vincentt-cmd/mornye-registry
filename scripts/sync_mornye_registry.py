@@ -32,7 +32,7 @@ entry = matches[0]
 entry["version"] = manifest["version"]
 entry["download_url"] = f"https://raw.githubusercontent.com/{repo}/main/mornye-registry/{PACKAGE.name}"
 entry["sha256"] = digest
-entry["description"] = "Qobuz with public metadata search first when a custom download endpoint is configured."
+entry["description"] = "Qobuz with public search and album/track metadata first when a custom download endpoint is configured."
 entry["updated_at"] = "2026-12-05T00:00:00Z"
 OUTPUT.write_text(json.dumps(registry, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
 print(f"Wrote {OUTPUT}: {len(registry['extensions'])} extensions; qobuz-web {entry['version']} {digest}")
