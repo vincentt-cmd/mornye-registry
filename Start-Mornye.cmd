@@ -38,7 +38,7 @@ local_http = build_opener(ProxyHandler({}))
 
 def adapter_ready():
     try:
-        with local_http.open("http://127.0.0.1:8003/health", timeout=1) as response:
+        with local_http.open("http://127.0.0.1:8003/", timeout=1) as response:
             health = json.load(response)
         return (isinstance(health, dict) and health.get("status") == "online"
                 and str(health.get("version", "")).startswith("adapter-"))
